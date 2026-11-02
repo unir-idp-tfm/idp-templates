@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ${{ values.name }}
+  namespace: argocd
+  labels:
+    backstage.io/kubernetes-id: ${{ values.name }}
+  annotations:
+    backstage.io/owner: ${{ values.owner }}
+    backstage.io/source-repo: https://github.com/${{ values.org }}/${{ values.repoName }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/${{ values.org }}/${{ values.gitopsRepo }}.git
+    targetRevision: main
+    path: apps/${{ values.name }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ${{ values.namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

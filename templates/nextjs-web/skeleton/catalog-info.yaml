@@ -1,0 +1,30 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description | dump }}
+  annotations:
+    github.com/project-slug: ${{ values.org }}/${{ values.repoName }}
+    backstage.io/source-location: url:https://github.com/${{ values.org }}/${{ values.repoName }}
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-id: ${{ values.name }}
+    backstage.io/kubernetes-namespace: ${{ values.namespace }}
+    argocd/app-name: ${{ values.name }}
+  tags:
+    - nextjs
+    - typescript
+    - web
+  links:
+    - url: http://${{ values.host }}
+      title: Aplicación desplegada
+      icon: web
+    - url: https://github.com/${{ values.org }}/${{ values.repoName }}/actions
+      title: Integración continua
+      icon: github
+    - url: https://github.com/${{ values.org }}/${{ values.gitopsRepo }}/tree/main/apps/${{ values.name }}
+      title: Manifiestos (GitOps)
+      icon: github
+spec:
+  type: website
+  lifecycle: ${{ values.lifecycle }}
+  owner: ${{ values.owner }}

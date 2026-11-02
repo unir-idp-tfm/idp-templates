@@ -1,0 +1,207 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: nextjs-web
+  title: Aplicación web Next.js
+  description: >-
+    Golden path para una aplicación web en Next.js con TypeScript. Crea el
+    repositorio svc-<nombre> con código, Dockerfile y CI en GitHub Actions,
+    abre la PR de alta en idp-gitops (manifiestos y Application de Argo CD),
+    registra el componente en el catálogo y publica su documentación.
+  tags:
+    - nextjs
+    - typescript
+    - web
+    - golden-path
+  links:
+    - url: https://github.com/unir-idp-tfm/idp-templates/tree/main/templates/nextjs-web
+      title: Código de la plantilla
+      icon: github
+spec:
+  owner: group:default/guests
+  type: website
+
+  parameters:
+    - title: Datos del servicio
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Nombre
+          type: string
+          description: >-
+            Identificador del servicio. Se usa en el catálogo, en Kubernetes y
+            en el repositorio, que se llamará svc-<nombre>.
+          pattern: '^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$'
+          maxLength: 30
+          ui:autofocus: true
+          ui:help: 'Minúsculas, números y guiones; máximo 30 caracteres. Ejemplo: catalogo-libros'
+        description:
+          title: Descripción
+          type: string
+          description: Qué hace el servicio, en una frase.
+          maxLength: 200
+        owner:
+          title: Propietario
+          type: string
+          description: Equipo o persona responsable del servicio.
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind:
+                - Group
+                - User
+        lifecycle:
+          title: Ciclo de vida
+          type: string
+          default: experimental
+          enum:
+            - experimental
+            - production
+          enumNames:
+            - Experimental
+            - Producción
+
+    - title: Despliegue
+      properties:
+        replicas:
+          title: Réplicas
+          type: integer
+          default: 1
+          minimum: 1
+          maximum: 3
+        taskCode:
+          title: Tarjeta de Trello
+          type: string
+          description: >-
+            Código de la tarjeta que motiva el alta (p. ej. B5). Se usa en la rama
+            y el commit de la PR a idp-gitops, que exige esas convenciones.
+          default: B5
+          pattern: '^[A-Za-z][0-9]+$'
+        # Valores de plataforma: no se muestran en el formulario.
+        org:
+          type: string
+          default: unir-idp-tfm
+          ui:widget: hidden
+        gitopsRepo:
+          type: string
+          default: idp-gitops
+          ui:widget: hidden
+        namespace:
+          type: string
+          default: apps
+          ui:widget: hidden
+        baseDomain:
+          type: string
+          default: apps.idp.local
+          ui:widget: hidden
+        ingressClass:
+          type: string
+          default: nginx
+          ui:widget: hidden
+        imagePullSecret:
+          type: string
+          default: ghcr-pull
+          ui:widget: hidden
+
+  steps:
+    - id: fetch-service
+      name: Generar el código del servicio
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./service
+        values: &values
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          lifecycle: ${{ parameters.lifecycle }}
+          replicas: ${{ parameters.replicas }}
+          org: ${{ parameters.org }}
+          repoName: svc-${{ parameters.name }}
+          gitopsRepo: ${{ parameters.gitopsRepo }}
+          namespace: ${{ parameters.namespace }}
+          host: ${{ parameters.name }}.${{ parameters.baseDomain }}
+          ingressClass: ${{ parameters.ingressClass }}
+          imagePullSecret: ${{ parameters.imagePullSecret }}
+          image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
+
+    - id: fetch-gitops
+      name: Generar los manifiestos
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values: *values
+
+    - id: publish
+      name: Crear el repositorio del servicio
+      action: publish:github
+      input:
+        sourcePath: ./service
+        repoUrl: github.com?owner=${{ parameters.org }}&repo=svc-${{ parameters.name }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: private
+        # La organización está en el plan Free: la protección de ramas en
+        # repositorios privados devuelve 403 y haría fallar el alta.
+        protectDefaultBranch: false
+        deleteBranchOnMerge: true
+        allowMergeCommit: false
+        topics:
+          - golden-path
+          - nextjs
+        gitCommitMessage: 'chore(repo): scaffold ${{ parameters.name }} from nextjs-web'
+
+    - id: gitops-pr
+      name: Registrar el servicio en idp-gitops
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=${{ parameters.org }}&repo=${{ parameters.gitopsRepo }}
+        sourcePath: ./gitops
+        branchName: feat/${{ parameters.taskCode }}/register-${{ parameters.name }}
+        title: 'feat(${{ parameters.name }}): register service'
+        commitMessage: |
+          feat(${{ parameters.name }}): register service
+
+          Alta desde el portal con la plantilla nextjs-web.
+          Repositorio: https://github.com/${{ parameters.org }}/svc-${{ parameters.name }}
+
+          Refs: ${{ parameters.taskCode }}
+        description: |
+          Alta del servicio **${{ parameters.name }}** generada por el portal (plantilla `nextjs-web`).
+
+          - Manifiestos: `apps/${{ parameters.name }}/`
+          - Application de Argo CD: `argocd/applications/${{ parameters.name }}.yaml`
+          - Código: https://github.com/${{ parameters.org }}/svc-${{ parameters.name }}
+          - Propietario: `${{ parameters.owner }}`
+
+          Al fusionar esta PR, Argo CD creará la aplicación y la CI del servicio
+          empezará a actualizar la etiqueta de imagen en cada push a `main`.
+
+          Refs: ${{ parameters.taskCode }}
+
+    - id: register
+      name: Registrar en el catálogo
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repositorio
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: PR de alta en idp-gitops
+        url: ${{ steps['gitops-pr'].output.remoteUrl }}
+      - title: Abrir en el catálogo
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
+    text:
+      - title: Siguientes pasos
+        content: |
+          1. Fusiona la **PR de alta en idp-gitops** para que Argo CD despliegue el servicio.
+          2. La CI del repositorio publica la imagen en GHCR y actualiza la etiqueta en GitOps.
+          3. La documentación aparece en la pestaña **Docs** de la ficha del componente.

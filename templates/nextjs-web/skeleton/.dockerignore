@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.github
+docs
+site
+mkdocs.yml
+catalog-info.yaml
+README.md
+Dockerfile
+.dockerignore
+*.tsbuildinfo
+.env*
