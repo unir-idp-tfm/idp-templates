@@ -1,0 +1,10 @@
+# Punto de entrada que registra el portal (idp-portal/app-config.yaml).
+# Las ubicaciones de tipo url no admiten comodines: añade aquí cada plantilla nueva.
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: idp-templates
+  description: Plantillas del golden path del portal interno
+spec:
+  targets:
+    - ./templates/nextjs-web/template.yaml
