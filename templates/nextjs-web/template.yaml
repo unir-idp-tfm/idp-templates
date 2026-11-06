@@ -18,7 +18,7 @@ metadata:
       title: Código de la plantilla
       icon: github
 spec:
-  owner: group:default/guests
+  owner: user:default/daniel130300
   type: website
 
   parameters:
@@ -89,13 +89,11 @@ spec:
           type: string
           default: idp-gitops
           ui:widget: hidden
-        namespace:
-          type: string
-          default: apps
-          ui:widget: hidden
+        # Dominio base del Ingress (*.idp.<dominio>, convención de idp-infra).
+        # Provisional hasta que Josian confirme el dominio real.
         baseDomain:
           type: string
-          default: apps.idp.local
+          default: idp.local
           ui:widget: hidden
         ingressClass:
           type: string
@@ -122,7 +120,8 @@ spec:
           org: ${{ parameters.org }}
           repoName: svc-${{ parameters.name }}
           gitopsRepo: ${{ parameters.gitopsRepo }}
-          namespace: ${{ parameters.namespace }}
+          # Un namespace por servicio: svc-<nombre> (convención de idp-infra).
+          namespace: svc-${{ parameters.name }}
           host: ${{ parameters.name }}.${{ parameters.baseDomain }}
           ingressClass: ${{ parameters.ingressClass }}
           imagePullSecret: ${{ parameters.imagePullSecret }}

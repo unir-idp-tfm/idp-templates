@@ -16,7 +16,7 @@ spec:
         app.kubernetes.io/name: ${{ values.name }}
     spec:
       automountServiceAccountToken: false
-      # Las imágenes de GHCR son privadas: el secreto se aprovisiona una vez en el namespace.
+      # Las imágenes de GHCR son privadas: el secreto debe existir en el namespace del servicio.
       imagePullSecrets:
         - name: ${{ values.imagePullSecret }}
       securityContext:

@@ -51,9 +51,11 @@ templates/nextjs-web/
 | `replicas` | sí | `1` | Réplicas iniciales |
 | `taskCode` | sí | `B5` | Tarjeta de Trello en la rama y el commit de la PR a `idp-gitops` |
 | `org`, `gitopsRepo` | no | `unir-idp-tfm`, `idp-gitops` | Valores de plataforma |
-| `namespace` | no | `apps` | Namespace compartido de los servicios |
-| `baseDomain`, `ingressClass` | no | `apps.idp.local`, `nginx` | Host `<name>.<baseDomain>` del Ingress |
+| `baseDomain`, `ingressClass` | no | `idp.local` (provisional), `nginx` | Host `<name>.<baseDomain>` del Ingress |
 | `imagePullSecret` | no | `ghcr-pull` | Secreto para descargar imágenes privadas de GHCR |
+
+El namespace no es un parámetro: se calcula como `svc-<name>`, uno por servicio,
+siguiendo la convención de `idp-infra`.
 
 ## Requisitos de plataforma
 
@@ -64,11 +66,46 @@ Para que el alta funcione de principio a fin:
 2. **Secreto `GITOPS_TOKEN`** a nivel de organización, con escritura en `idp-gitops`,
    disponible para los repositorios `svc-*`. Lo usa el trabajo `deploy` de la CI.
 3. **Argo CD** aplica todo lo que haya en `idp-gitops/argocd/applications/`
-   (patrón *app of apps*).
-4. **Namespace `apps`** con el secreto `ghcr-pull` (tipo `kubernetes.io/dockerconfigjson`)
-   para descargar las imágenes privadas de GHCR.
-5. **Ingress** con la clase `nginx` y un DNS que resuelva `*.apps.idp.local`
+   (patrón *app of apps*). La *Application* crea el namespace `svc-<name>`
+   (`CreateNamespace=true`).
+4. **Secreto `ghcr-pull`** (tipo `kubernetes.io/dockerconfigjson`) en cada namespace
+   `svc-*`, para descargar las imágenes privadas de GHCR. Como el namespace nace con el
+   servicio, el secreto lo tiene que replicar el mecanismo que aporte `idp-infra`
+   (por ejemplo, External Secrets desde AWS Secrets Manager).
+5. **Ingress** con la clase `nginx` y un DNS que resuelva `*.idp.<dominio>`
    (ajustar `baseDomain` cuando se conozca el dominio real).
+
+## Cómo añadir una plantilla nueva
+
+1. **Crea una rama** siguiendo las convenciones, por ejemplo
+   `feat/<tarjeta>/<nombre-plantilla>`.
+2. **Crea el directorio** `templates/<nombre-plantilla>/` con la misma estructura que
+   `nextjs-web`:
+   - `template.yaml`: con `metadata.name` único, `spec.owner`, `spec.type` y la etiqueta
+     `golden-path` en `metadata.tags`.
+   - `skeleton/`: contenido del repositorio `svc-<nombre>`.
+   - `gitops/`: si el servicio se despliega en el clúster.
+3. **Pide pocos parámetros y con valores por defecto.** Cada campo visible es un paso
+   manual más para quien da de alta el servicio. Los valores de plataforma (`org`,
+   `gitopsRepo`, `baseDomain`, etc.) van ocultos con `ui:widget: hidden`.
+4. **El esqueleto debe incluir siempre:**
+   - `catalog-info.yaml` con las anotaciones acordadas: `backstage.io/kubernetes-id`,
+     `backstage.io/kubernetes-namespace`, `argocd/app-name` y `backstage.io/techdocs-ref`;
+   - `mkdocs.yml` y `docs/index.md`, para que la documentación aparezca en TechDocs;
+   - `Dockerfile` y el workflow de CI que publica la imagen en GHCR y actualiza `idp-gitops`;
+   - un endpoint de salud para las sondas de Kubernetes.
+5. **No cambies la estructura de `gitops/` por tu cuenta.** Los manifiestos van en
+   `apps/<nombre>/` y la *Application* en `argocd/applications/<nombre>.yaml`. Esa
+   estructura es un contrato con `idp-gitops` (Moisés): cualquier cambio se acuerda antes.
+6. **Registra la plantilla** añadiendo su ruta a `spec.targets` en
+   [`catalog-info.yaml`](catalog-info.yaml). Las ubicaciones de tipo `url` no admiten
+   comodines, así que si no la añades, el portal no la ve.
+7. **Añádela a la tabla** de la sección [Plantillas](#plantillas).
+8. **Pruébala** como se explica en el apartado siguiente. Después da de alta un servicio
+   real y comprueba que responde en el clúster sin tocar ningún fichero generado. Si hay
+   que retocar algo, la plantilla no está terminada.
+9. Si la has probado con otra versión de Backstage, actualiza
+   [`backstage.json`](backstage.json).
 
 ## Probar la plantilla en local
 
