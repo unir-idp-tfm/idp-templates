@@ -1,4 +1,21 @@
-# Punto de entrada que registra el portal (idp-portal/app-config.yaml).
+# Descubierto automáticamente por el portal (catalog.providers.github en idp-portal).
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: idp-templates
+  title: Plantillas del golden path
+  description: Plantillas del scaffolder con las que el portal crea servicios nuevos.
+  annotations:
+    github.com/project-slug: unir-idp-tfm/idp-templates
+  tags:
+    - backstage
+    - golden-path
+spec:
+  type: templates
+  lifecycle: experimental
+  owner: group:default/portal
+  system: idp
+---
 # Las ubicaciones de tipo url no admiten comodines: añade aquí cada plantilla nueva.
 apiVersion: backstage.io/v1alpha1
 kind: Location
