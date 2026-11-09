@@ -74,6 +74,11 @@ Para que el alta funcione de principio a fin:
    (por ejemplo, External Secrets desde AWS Secrets Manager).
 5. **Ingress** con la clase `nginx` y un DNS que resuelva `*.idp.<dominio>`
    (ajustar `baseDomain` cuando se conozca el dominio real).
+6. **TechDocs:** el trabajo `docs` de la CI genera la documentación con `techdocs-cli` y la
+   publica en S3. Necesita la variable de organización `TECHDOCS_S3_BUCKET` y credenciales de
+   AWS: la variable `TECHDOCS_AWS_ROLE_ARN` (rol por OIDC) o los secretos `AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN`. Sin el *bucket*, la documentación se
+   genera pero no se publica (aviso en la CI, sin bloquear el despliegue).
 
 ## Cómo añadir una plantilla nueva
 
@@ -92,7 +97,8 @@ Para que el alta funcione de principio a fin:
    - `catalog-info.yaml` con las anotaciones acordadas: `backstage.io/kubernetes-id`,
      `backstage.io/kubernetes-namespace`, `argocd/app-name` y `backstage.io/techdocs-ref`;
    - `mkdocs.yml` y `docs/index.md`, para que la documentación aparezca en TechDocs;
-   - `Dockerfile` y el workflow de CI que publica la imagen en GHCR y actualiza `idp-gitops`;
+   - `Dockerfile` y el workflow de CI que publica la imagen en GHCR y actualiza `idp-gitops`,
+     con el trabajo `docs` que publica la documentación (entidad `default/Component/<nombre>`);
    - un endpoint de salud para las sondas de Kubernetes.
 5. **No cambies la estructura de `gitops/` por tu cuenta.** Los manifiestos van en
    `apps/<nombre>/` y la *Application* en `argocd/applications/<nombre>.yaml`. Esa
