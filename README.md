@@ -61,8 +61,9 @@ siguiendo la convención de `idp-infra`.
 
 Para que el alta funcione de principio a fin:
 
-1. **Portal:** `idp-portal` registra `catalog-info.yaml` de este repositorio y su
-   `GITHUB_TOKEN` puede crear repositorios en la organización y abrir PR en `idp-gitops`.
+1. **Portal:** `idp-portal` descubre el `catalog-info.yaml` de este repositorio (proveedor
+   `catalog.providers.github`, cada 30 minutos) y su `GITHUB_TOKEN` puede crear repositorios
+   en la organización y abrir PR en `idp-gitops`.
 2. **Secreto `GITOPS_TOKEN`** a nivel de organización, con escritura en `idp-gitops`,
    disponible para los repositorios `svc-*`. Lo usa el trabajo `deploy` de la CI.
 3. **Argo CD** aplica todo lo que haya en `idp-gitops/argocd/applications/`

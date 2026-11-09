@@ -18,7 +18,7 @@ metadata:
       title: Código de la plantilla
       icon: github
 spec:
-  owner: user:default/daniel130300
+  owner: group:default/portal
   type: website
 
   parameters:
