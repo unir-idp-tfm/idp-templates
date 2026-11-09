@@ -15,6 +15,10 @@ env:
   IMAGE: ${{ values.image }}
   GITOPS_REPO: ${{ values.org }}/${{ values.gitopsRepo }}
   GITOPS_PATH: apps/${{ values.name }}
+  # TechDocs: catalog entity (<namespace>/<kind>/<name>) and pinned tool versions
+  ENTITY: default/Component/${{ values.name }}
+  TECHDOCS_CLI: '@techdocs/cli@1.13.0'
+  TECHDOCS_CORE: 'mkdocs-techdocs-core==1.7.1'
 {% raw %}
 jobs:
   build:
@@ -32,6 +36,78 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  docs:
+    name: Documentación (TechDocs)
+    # Independent of image/deploy: a docs problem never blocks a deployment.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # only used when an OIDC role is configured
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - run: pip install "$TECHDOCS_CORE"
+
+      - name: Generar
+        run: npx --yes "$TECHDOCS_CLI" generate --no-docker --source-dir . --output-dir ./site
+
+      - name: Comprobar la configuración de publicación
+        id: cfg
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          BUCKET: ${{ vars.TECHDOCS_S3_BUCKET }}
+          ROLE: ${{ vars.TECHDOCS_AWS_ROLE_ARN }}
+          HAS_KEYS: ${{ secrets.AWS_ACCESS_KEY_ID != '' }}
+        run: |
+          if [ -z "$BUCKET" ]; then
+            echo "::warning::La variable de organización TECHDOCS_S3_BUCKET no existe: la documentación se genera pero no se publica."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ROLE" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "auth=oidc" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_KEYS" = "true" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "auth=keys" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::TECHDOCS_S3_BUCKET existe pero no hay credenciales de AWS (variable TECHDOCS_AWS_ROLE_ARN o secretos AWS_*)."
+            exit 1
+          fi
+
+      # Preferred: temporary credentials through GitHub OIDC.
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.cfg.outputs.auth == 'oidc'
+        with:
+          role-to-assume: ${{ vars.TECHDOCS_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      # Fallback for AWS Academy (no IAM roles): lab session credentials as org secrets.
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.cfg.outputs.auth == 'keys'
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Publicar
+        if: steps.cfg.outputs.publish == 'true'
+        env:
+          BUCKET: ${{ vars.TECHDOCS_S3_BUCKET }}
+        run: |
+          npx --yes "$TECHDOCS_CLI" publish \
+            --publisher-type awsS3 \
+            --storage-name "$BUCKET" \
+            --entity "$ENTITY" \
+            --directory ./site
 
   image:
     name: Imagen en GHCR

@@ -30,3 +30,10 @@ Argo CD aplicará la etiqueta de imagen anterior en la siguiente sincronización
 El trabajo `deploy` del flujo de CI necesita el secreto `GITOPS_TOKEN`
 (definido a nivel de organización) con permiso de escritura sobre
 `${{ values.gitopsRepo }}`.
+
+## Documentación
+
+Esta documentación se genera en el trabajo `docs` del flujo de CI con `techdocs-cli` y se
+publica en el *bucket* de TechDocs, desde donde la muestra el portal. Necesita la variable de
+organización `TECHDOCS_S3_BUCKET` y credenciales de AWS (variable `TECHDOCS_AWS_ROLE_ARN` o
+secretos `AWS_*`). Si falla, el despliegue no se ve afectado: es un trabajo independiente.
