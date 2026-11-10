@@ -13,7 +13,8 @@ permissions:
 env:
   SERVICE_NAME: ${{ values.name }}
   IMAGE: ${{ values.image }}
-  GITOPS_REPO: ${{ values.org }}/${{ values.gitopsRepo }}
+  GITOPS_OWNER: ${{ values.org }}
+  GITOPS_REPO: ${{ values.gitopsRepo }}
   GITOPS_PATH: apps/${{ values.name }}
   # TechDocs: catalog entity (<namespace>/<kind>/<name>) and pinned tool versions
   ENTITY: default/Component/${{ values.name }}
@@ -147,6 +148,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # Pull model: CI never talks to the cluster. It only records the new tag in
+  # idp-gitops; Argo CD, inside the cluster, detects the commit and syncs it.
   deploy:
     name: Actualizar GitOps
     needs: image
@@ -154,17 +157,39 @@ jobs:
     concurrency:
       group: gitops-${{ github.repository }}
       cancel-in-progress: false
+    env:
+      # The portal writes GITOPS_APP_ID and GITOPS_APP_PRIVATE_KEY into this repository
+      # when it creates it. Without them the image is published but not deployed.
+      GITOPS_APP_CONFIGURED: ${{ vars.GITOPS_APP_ID != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Comprobar las credenciales de GitOps
+        if: env.GITOPS_APP_CONFIGURED != 'true'
+        run: echo "::warning::La variable GITOPS_APP_ID no existe en el repositorio. La imagen se ha publicado, pero no se ha actualizado idp-gitops."
+
+      # Short-lived (1 h) installation token of the unir-idp-tfm-gitops GitHub App,
+      # scoped to idp-gitops only. GITHUB_TOKEN cannot write to another repository.
+      - id: app-token
+        if: env.GITOPS_APP_CONFIGURED == 'true'
+        uses: actions/create-github-app-token@v2
         with:
-          repository: ${{ env.GITOPS_REPO }}
-          token: ${{ secrets.GITOPS_TOKEN }}
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: ${{ env.GITOPS_OWNER }}
+          repositories: ${{ env.GITOPS_REPO }}
+
+      - uses: actions/checkout@v4
+        if: env.GITOPS_APP_CONFIGURED == 'true'
+        with:
+          repository: ${{ env.GITOPS_OWNER }}/${{ env.GITOPS_REPO }}
+          token: ${{ steps.app-token.outputs.token }}
           path: gitops
 
       - name: Fijar la nueva etiqueta de imagen
+        if: env.GITOPS_APP_CONFIGURED == 'true'
         working-directory: gitops
         env:
           TAG: ${{ needs.image.outputs.tag }}
+          BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
         run: |
           file="$GITOPS_PATH/kustomization.yaml"
           if [ ! -f "$file" ]; then
@@ -176,8 +201,8 @@ jobs:
             echo "La etiqueta $TAG ya estaba desplegada."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$BOT"
+          git config user.email "$BOT@users.noreply.github.com"
           git commit -am "chore($SERVICE_NAME): deploy $TAG" \
             -m "Source: $GITHUB_REPOSITORY@$GITHUB_SHA" \
             -m "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

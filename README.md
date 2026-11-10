@@ -68,10 +68,16 @@ siguiendo la convención de `idp-infra`.
 Para que el alta funcione de principio a fin:
 
 1. **Portal:** `idp-portal` descubre el `catalog-info.yaml` de este repositorio (proveedor
-   `catalog.providers.github`, cada 30 minutos) y su `GITHUB_TOKEN` puede crear repositorios
-   en la organización y abrir PR en `idp-gitops`.
-2. **Secreto `GITOPS_TOKEN`** a nivel de organización, con escritura en `idp-gitops`,
-   disponible para los repositorios `svc-*`. Lo usa el trabajo `deploy` de la CI.
+   `catalog.providers.github`, cada 30 minutos) y se autentica como la GitHub App
+   `unir-idp-tfm-portal`, instalada en todos los repositorios, que puede crear repositorios,
+   abrir PR en `idp-gitops` y escribir variables y secretos de Actions.
+2. **Credenciales de la CI hacia `idp-gitops`:** la GitHub App `unir-idp-tfm-gitops`, con
+   permiso de escritura solo sobre `idp-gitops`. La organización está en el plan Free, donde
+   los secretos de organización no llegan a los repositorios privados, así que
+   `publish:github` escribe en cada repositorio nuevo la variable `GITOPS_APP_ID` y el
+   secreto `GITOPS_APP_PRIVATE_KEY`. Sus valores salen de `scaffolder.defaultEnvironment` en
+   `idp-portal` (variables de entorno `GITOPS_APP_ID` y `GITOPS_APP_PRIVATE_KEY`). Sin ellos,
+   la CI publica la imagen y avisa de que no ha actualizado `idp-gitops`.
 3. **Argo CD** aplica todo lo que haya en `idp-gitops/argocd/applications/`
    (patrón *app of apps*). La *Application* crea el namespace `svc-<name>`
    (`CreateNamespace=true`).
