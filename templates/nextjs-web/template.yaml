@@ -144,6 +144,15 @@ spec:
         topics:
           - golden-path
           - nextjs
+        # Credenciales con las que la CI actualiza la etiqueta de imagen en idp-gitops
+        # (GitHub App unir-idp-tfm-gitops). En el plan Free los secretos de organización
+        # no llegan a los repositorios privados, así que se escriben en cada repositorio
+        # al crearlo, antes del primer push. Los valores vienen de
+        # scaffolder.defaultEnvironment en idp-portal.
+        repoVariables:
+          GITOPS_APP_ID: ${{ environment.parameters.gitopsAppId }}
+        secrets:
+          GITOPS_APP_PRIVATE_KEY: ${{ environment.secrets.gitopsAppPrivateKey }}
         gitCommitMessage: 'chore(repo): scaffold ${{ parameters.name }} from nextjs-web'
 
     # Runs after publish so the manifests can pin the image built from the initial

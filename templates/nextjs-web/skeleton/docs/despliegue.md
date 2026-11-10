@@ -27,9 +27,11 @@ Argo CD aplicará la etiqueta de imagen anterior en la siguiente sincronización
 
 ## Secretos necesarios
 
-El trabajo `deploy` del flujo de CI necesita el secreto `GITOPS_TOKEN`
-(definido a nivel de organización) con permiso de escritura sobre
-`${{ values.gitopsRepo }}`.
+El trabajo `deploy` del flujo de CI se autentica con la GitHub App de la plataforma
+(`unir-idp-tfm-gitops`), que solo puede escribir en `${{ values.gitopsRepo }}`. Usa la
+variable `GITOPS_APP_ID` y el secreto `GITOPS_APP_PRIVATE_KEY` de este repositorio, que el
+portal escribió al crearlo. Si faltan, la imagen se publica igualmente y la CI avisa de que
+no ha actualizado `${{ values.gitopsRepo }}`.
 
 ## Documentación
 
