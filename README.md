@@ -19,8 +19,8 @@ Probadas con la versión de Backstage indicada en [`backstage.json`](backstage.j
 Formulario del portal
   │
   ├─ 1. fetch:template            skeleton/ → código, Dockerfile, CI, catalog-info, docs
-  ├─ 2. fetch:template            gitops/   → manifiestos y Application de Argo CD
-  ├─ 3. publish:github            crea unir-idp-tfm/svc-<nombre>
+  ├─ 2. publish:github            crea unir-idp-tfm/svc-<nombre> (su CI construye sha-<commit inicial>)
+  ├─ 3. fetch:template            gitops/   → manifiestos y Application de Argo CD, con newTag: sha-<commit inicial>
   ├─ 4. publish:github:pull-request  PR a idp-gitops con apps/<nombre>/ y argocd/applications/<nombre>.yaml
   └─ 5. catalog:register          registra el componente (TechDocs incluida)
 
@@ -28,6 +28,12 @@ Después, en cada push a main de svc-<nombre>:
   CI: lint → tipos → build → imagen ghcr.io/unir-idp-tfm/svc-<nombre>:sha-<commit>
       → commit en idp-gitops (newTag) → Argo CD sincroniza
 ```
+
+Las imágenes solo llevan la etiqueta inmutable `sha-<commit>`, nunca `latest`: cada pod
+se puede rastrear hasta el *commit* que lo construyó. Por eso los manifiestos se generan
+después de crear el repositorio: la PR de alta ya fija la imagen del *commit* inicial, que
+la CI publica en ese primer *push*. Si la PR se fusiona antes de que termine la CI, el pod
+espera en `ImagePullBackOff` y arranca solo en cuanto la imagen existe.
 
 ### Estructura
 

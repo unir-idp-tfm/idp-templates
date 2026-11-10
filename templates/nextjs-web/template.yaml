@@ -111,7 +111,7 @@ spec:
       input:
         url: ./skeleton
         targetPath: ./service
-        values: &values
+        values:
           name: ${{ parameters.name }}
           description: ${{ parameters.description }}
           owner: ${{ parameters.owner }}
@@ -126,14 +126,6 @@ spec:
           ingressClass: ${{ parameters.ingressClass }}
           imagePullSecret: ${{ parameters.imagePullSecret }}
           image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
-
-    - id: fetch-gitops
-      name: Generar los manifiestos
-      action: fetch:template
-      input:
-        url: ./gitops
-        targetPath: ./gitops
-        values: *values
 
     - id: publish
       name: Crear el repositorio del servicio
@@ -153,6 +145,31 @@ spec:
           - golden-path
           - nextjs
         gitCommitMessage: 'chore(repo): scaffold ${{ parameters.name }} from nextjs-web'
+
+    # Runs after publish so the manifests can pin the image built from the initial
+    # commit (sha-<7>), which the service CI publishes on that first push. The tag is
+    # never `latest`: every running pod must trace back to the commit that built it.
+    - id: fetch-gitops
+      name: Generar los manifiestos
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          lifecycle: ${{ parameters.lifecycle }}
+          replicas: ${{ parameters.replicas }}
+          org: ${{ parameters.org }}
+          repoName: svc-${{ parameters.name }}
+          gitopsRepo: ${{ parameters.gitopsRepo }}
+          namespace: svc-${{ parameters.name }}
+          host: ${{ parameters.name }}.${{ parameters.baseDomain }}
+          ingressClass: ${{ parameters.ingressClass }}
+          imagePullSecret: ${{ parameters.imagePullSecret }}
+          image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
+          initialTag: sha-${{ steps['publish'].output.commitHash | truncate(7, true, "") }}
 
     - id: gitops-pr
       name: Registrar el servicio en idp-gitops
