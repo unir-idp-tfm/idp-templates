@@ -12,7 +12,8 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
-# La CI del servicio actualiza newTag en cada push a main (sha-<commit>).
+# Starts at the image of the initial commit; the service CI updates newTag on
+# every push to main (sha-<commit>). Never `latest`.
 images:
   - name: ${{ values.image }}
-    newTag: latest
+    newTag: ${{ values.initialTag }}
