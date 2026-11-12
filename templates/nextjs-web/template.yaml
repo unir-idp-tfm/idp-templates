@@ -89,15 +89,22 @@ spec:
           type: string
           default: idp-gitops
           ui:widget: hidden
-        # Dominio base del Ingress (*.idp.<dominio>, convención de idp-infra).
-        # Provisional hasta que Josian confirme el dominio real.
+        # Exposición del servicio, según idp-infra (ADR-09) y el contrato de plataforma de
+        # idp-gitops: host <nombre>.idp-tfm.duckdns.org (DuckDNS resuelve cualquier
+        # subnombre hacia el balanceador de Traefik) y TLS con cert-manager.
         baseDomain:
           type: string
-          default: idp.local
+          default: idp-tfm.duckdns.org
           ui:widget: hidden
         ingressClass:
           type: string
-          default: nginx
+          default: traefik
+          ui:widget: hidden
+        # letsencrypt-staging, como tasks-api: no consume el cupo de Let's Encrypt, pero el
+        # navegador avisa del certificado. letsencrypt emite certificados de confianza.
+        tlsIssuer:
+          type: string
+          default: letsencrypt-staging
           ui:widget: hidden
         imagePullSecret:
           type: string
@@ -176,6 +183,7 @@ spec:
           namespace: svc-${{ parameters.name }}
           host: ${{ parameters.name }}.${{ parameters.baseDomain }}
           ingressClass: ${{ parameters.ingressClass }}
+          tlsIssuer: ${{ parameters.tlsIssuer }}
           imagePullSecret: ${{ parameters.imagePullSecret }}
           image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
           initialTag: sha-${{ steps['publish'].output.commitHash | truncate(7, true, "") }}

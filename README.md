@@ -57,7 +57,8 @@ templates/nextjs-web/
 | `replicas` | sí | `1` | Réplicas iniciales |
 | `taskCode` | sí | `B5` | Tarjeta de Trello en la rama y el commit de la PR a `idp-gitops` |
 | `org`, `gitopsRepo` | no | `unir-idp-tfm`, `idp-gitops` | Valores de plataforma |
-| `baseDomain`, `ingressClass` | no | `idp.local` (provisional), `nginx` | Host `<name>.<baseDomain>` del Ingress |
+| `baseDomain`, `ingressClass` | no | `idp-tfm.duckdns.org`, `traefik` | Host `<name>.<baseDomain>` del Ingress |
+| `tlsIssuer` | no | `letsencrypt-staging` | ClusterIssuer de cert-manager; `letsencrypt` para certificados de confianza |
 | `imagePullSecret` | no | `ghcr-pull` | Secreto para descargar imágenes privadas de GHCR |
 
 El namespace no es un parámetro: se calcula como `svc-<name>`, uno por servicio,
@@ -85,8 +86,9 @@ Para que el alta funcione de principio a fin:
    `svc-*`, para descargar las imágenes privadas de GHCR. Como el namespace nace con el
    servicio, el secreto lo tiene que replicar el mecanismo que aporte `idp-infra`
    (por ejemplo, External Secrets desde AWS Secrets Manager).
-5. **Ingress** con la clase `nginx` y un DNS que resuelva `*.idp.<dominio>`
-   (ajustar `baseDomain` cuando se conozca el dominio real).
+5. **Ingress** de Traefik en `https://<name>.idp-tfm.duckdns.org`, como fija `idp-infra`
+   (ADR-09): DuckDNS resuelve cualquier subnombre hacia el balanceador de Traefik y
+   cert-manager emite el certificado por HTTP-01 con el emisor `tlsIssuer`.
 6. **TechDocs:** el trabajo `docs` de la CI genera la documentación con `techdocs-cli` y la
    publica en S3. Necesita la variable de organización `TECHDOCS_S3_BUCKET` y credenciales de
    AWS: la variable `TECHDOCS_AWS_ROLE_ARN` (rol por OIDC) o los secretos `AWS_ACCESS_KEY_ID`,

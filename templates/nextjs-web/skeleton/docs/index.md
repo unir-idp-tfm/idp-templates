@@ -8,7 +8,7 @@ ${{ values.description }}
 | **Ciclo de vida** | `${{ values.lifecycle }}` |
 | **Repositorio** | [${{ values.org }}/${{ values.repoName }}](https://github.com/${{ values.org }}/${{ values.repoName }}) |
 | **Imagen** | `${{ values.image }}` |
-| **URL** | <http://${{ values.host }}> |
+| **URL** | <https://${{ values.host }}> |
 
 Aplicación web en **Next.js** (App Router y TypeScript) generada desde el
 *golden path* del portal. Incluye desde el primer commit:
