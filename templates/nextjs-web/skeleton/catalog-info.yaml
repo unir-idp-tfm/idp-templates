@@ -15,7 +15,7 @@ metadata:
     - typescript
     - web
   links:
-    - url: http://${{ values.host }}
+    - url: https://${{ values.host }}
       title: Aplicación desplegada
       icon: web
     - url: https://github.com/${{ values.org }}/${{ values.repoName }}/actions

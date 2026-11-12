@@ -4,8 +4,15 @@ metadata:
   name: ${{ values.name }}
   labels:
     app.kubernetes.io/name: ${{ values.name }}
+  annotations:
+    # cert-manager issues the certificate (idp-infra ADR-09).
+    cert-manager.io/cluster-issuer: ${{ values.tlsIssuer }}
 spec:
   ingressClassName: ${{ values.ingressClass }}
+  tls:
+    - hosts:
+        - ${{ values.host }}
+      secretName: ${{ values.name }}-tls
   rules:
     - host: ${{ values.host }}
       http:
