@@ -13,6 +13,10 @@ Probadas con la versión de Backstage indicada en [`backstage.json`](backstage.j
 |---|---|---|
 | [`nextjs-web`](templates/nextjs-web) | `website` | Aplicación web en Next.js con TypeScript |
 
+Hay una plantilla por lenguaje, en lugar de una sola con el lenguaje como parámetro: así el
+formulario no pide ni lenguaje ni puerto. La decisión está en el
+[ADR-19](docs/adr/ADR-19-una-plantilla-por-lenguaje.md).
+
 ## Qué hace `nextjs-web`
 
 ```text
