@@ -106,10 +106,6 @@ spec:
           type: string
           default: letsencrypt-staging
           ui:widget: hidden
-        imagePullSecret:
-          type: string
-          default: ghcr-pull
-          ui:widget: hidden
 
   steps:
     - id: fetch-service
@@ -131,7 +127,6 @@ spec:
           namespace: svc-${{ parameters.name }}
           host: ${{ parameters.name }}.${{ parameters.baseDomain }}
           ingressClass: ${{ parameters.ingressClass }}
-          imagePullSecret: ${{ parameters.imagePullSecret }}
           image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
 
     - id: publish
@@ -184,7 +179,6 @@ spec:
           host: ${{ parameters.name }}.${{ parameters.baseDomain }}
           ingressClass: ${{ parameters.ingressClass }}
           tlsIssuer: ${{ parameters.tlsIssuer }}
-          imagePullSecret: ${{ parameters.imagePullSecret }}
           image: ghcr.io/${{ parameters.org }}/svc-${{ parameters.name }}
           initialTag: sha-${{ steps['publish'].output.commitHash | truncate(7, true, "") }}
 
@@ -211,8 +205,13 @@ spec:
           - Código: https://github.com/${{ parameters.org }}/svc-${{ parameters.name }}
           - Propietario: `${{ parameters.owner }}`
 
-          Al fusionar esta PR, Argo CD creará la aplicación y la CI del servicio
-          empezará a actualizar la etiqueta de imagen en cada push a `main`.
+          Al fusionar esta PR, Argo CD creará la aplicación en el proyecto `services` y la
+          CI del servicio empezará a actualizar la etiqueta de imagen en cada push a `main`.
+
+          **Antes de fusionar:** cuando termine la primera CI del repositorio, haz pública la
+          imagen en GHCR (*Package settings → Change visibility → Public*, ADR-13). El clúster
+          descarga las imágenes sin secreto; con la imagen privada el pod queda en
+          `ImagePullBackOff`.
 
           Refs: ${{ parameters.taskCode }}
 
@@ -235,6 +234,8 @@ spec:
     text:
       - title: Siguientes pasos
         content: |
-          1. Fusiona la **PR de alta en idp-gitops** para que Argo CD despliegue el servicio.
-          2. La CI del repositorio publica la imagen en GHCR y actualiza la etiqueta en GitOps.
-          3. La documentación aparece en la pestaña **Docs** de la ficha del componente.
+          1. Espera a que termine la primera CI del repositorio, que publica la imagen en GHCR.
+          2. Haz **pública** la imagen `svc-${{ parameters.name }}` en GHCR (*Package settings →
+             Change visibility → Public*). El clúster no tiene credenciales para imágenes privadas.
+          3. Fusiona la **PR de alta en idp-gitops** para que Argo CD despliegue el servicio.
+          4. La documentación aparece en la pestaña **Docs** de la ficha del componente.
