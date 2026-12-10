@@ -150,9 +150,12 @@ spec:
         # (GitHub App unir-idp-tfm-gitops). En el plan Free los secretos de organización
         # no llegan a los repositorios privados, así que se escriben en cada repositorio
         # al crearlo, antes del primer push. Los valores vienen de
-        # scaffolder.defaultEnvironment en idp-portal.
+        # scaffolder.defaultEnvironment en idp-portal. TECHDOCS_S3_BUCKET es el bucket
+        # que lee el portal; los secretos AWS_* caducan con cada sesión del laboratorio y
+        # los carga idp-portal/scripts/techdocs-credentials.sh.
         repoVariables:
           GITOPS_APP_ID: ${{ environment.parameters.gitopsAppId }}
+          TECHDOCS_S3_BUCKET: ${{ environment.parameters.techdocsBucket }}
         secrets:
           GITOPS_APP_PRIVATE_KEY: ${{ environment.secrets.gitopsAppPrivateKey }}
         gitCommitMessage: 'chore(repo): scaffold ${{ parameters.name }} from nextjs-web'

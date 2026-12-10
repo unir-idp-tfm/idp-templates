@@ -70,7 +70,7 @@ jobs:
           HAS_KEYS: ${{ secrets.AWS_ACCESS_KEY_ID != '' }}
         run: |
           if [ -z "$BUCKET" ]; then
-            echo "::warning::La variable de organización TECHDOCS_S3_BUCKET no existe: la documentación se genera pero no se publica."
+            echo "::warning::La variable TECHDOCS_S3_BUCKET no existe en este repositorio: la documentación se genera pero no se publica. Cárgala con idp-portal/scripts/techdocs-credentials.sh."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           elif [ -n "$ROLE" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -79,8 +79,10 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "auth=keys" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::TECHDOCS_S3_BUCKET existe pero no hay credenciales de AWS (variable TECHDOCS_AWS_ROLE_ARN o secretos AWS_*)."
-            exit 1
+            # A new repository gets the bucket from the template, but the AWS_* secrets
+            # expire every lab session and are loaded by a script: warn, do not fail the CI.
+            echo "::warning::Faltan las credenciales de AWS (secretos AWS_*): la documentación se genera pero no se publica. Cárgalas con idp-portal/scripts/techdocs-credentials.sh y repite este trabajo."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
 
       # Preferred: temporary credentials through GitHub OIDC.
