@@ -12,6 +12,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - servicemonitor.yaml
 # Starts at the image of the initial commit; the service CI updates newTag on
 # every push to main (sha-<commit>). Never `latest`.
 images:
