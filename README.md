@@ -43,7 +43,9 @@ espera en `ImagePullBackOff` y arranca solo en cuanto la imagen existe y es púb
 (*Package settings → Change visibility → Public*). El clúster descarga las imágenes sin
 secreto (ADR-13), pero GHCR crea privado el paquete de un repositorio privado y GitHub no
 permite cambiar su visibilidad por API. El portal lo recuerda en los siguientes pasos del
-alta y en la PR de `idp-gitops`.
+alta y en la PR de `idp-gitops`. Además, el trabajo `image` de la CI intenta descargar la
+imagen sin credenciales justo después de publicarla y, si es privada, deja un aviso con el
+enlace a sus ajustes (sin hacer fallar la CI).
 
 ### Estructura
 

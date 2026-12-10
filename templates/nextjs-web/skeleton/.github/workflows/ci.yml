@@ -148,6 +148,47 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The cluster pulls images without credentials (ADR-13), but GHCR creates the package
+      # of a private repository as private and GitHub has no API to change it. Pull the
+      # manifest anonymously and warn if it is not public. It never fails the job: the image
+      # is published either way, and Argo CD starts the pod as soon as it becomes public.
+      - name: Comprobar que la imagen es pública
+        env:
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: |
+          repo="${IMAGE#ghcr.io/}"
+          package="${repo##*/}"
+          status=000
+          for attempt in 1 2 3; do
+            token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" 2>/dev/null | jq -r '.token // empty' || true)"
+            status="$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${token}" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+              "https://ghcr.io/v2/${repo}/manifests/${TAG}" || true)"
+            case "$status" in
+              200 | 401 | 403) break ;;
+            esac
+            sleep 5
+          done
+          settings="https://github.com/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${package}/settings"
+          case "$status" in
+            200)
+              echo "La imagen ${IMAGE}:${TAG} es pública: el clúster la puede descargar."
+              ;;
+            401 | 403)
+              echo "::warning title=Imagen privada en GHCR::Haz pública la imagen ${package} antes de fusionar la PR de alta en idp-gitops: el clúster descarga sin credenciales y el pod quedaría en ImagePullBackOff. ${settings} → Danger Zone → Change visibility → Public."
+              {
+                echo "### ⚠️ La imagen \`${package}\` es privada"
+                echo
+                echo "El clúster descarga las imágenes sin credenciales (ADR-13). Hazla pública antes de fusionar la PR de alta en \`idp-gitops\`:"
+                echo "[Package settings](${settings}) → **Danger Zone** → **Change visibility** → **Public**."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::warning title=Visibilidad de la imagen sin comprobar::GHCR respondió HTTP ${status} al descargar ${IMAGE}:${TAG} sin credenciales. Comprueba que la imagen es pública: ${settings}"
+              ;;
+          esac
+
   # Pull model: CI never talks to the cluster. It only records the new tag in
   # idp-gitops; Argo CD, inside the cluster, detects the commit and syncs it.
   deploy:
