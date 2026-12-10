@@ -37,7 +37,15 @@ Las imágenes solo llevan la etiqueta inmutable `sha-<commit>`, nunca `latest`: 
 se puede rastrear hasta el *commit* que lo construyó. Por eso los manifiestos se generan
 después de crear el repositorio: la PR de alta ya fija la imagen del *commit* inicial, que
 la CI publica en ese primer *push*. Si la PR se fusiona antes de que termine la CI, el pod
-espera en `ImagePullBackOff` y arranca solo en cuanto la imagen existe.
+espera en `ImagePullBackOff` y arranca solo en cuanto la imagen existe y es pública.
+
+**Paso manual tras la primera CI:** hacer pública la imagen `svc-<nombre>` en GHCR
+(*Package settings → Change visibility → Public*). El clúster descarga las imágenes sin
+secreto (ADR-13), pero GHCR crea privado el paquete de un repositorio privado y GitHub no
+permite cambiar su visibilidad por API. El portal lo recuerda en los siguientes pasos del
+alta y en la PR de `idp-gitops`. Además, el trabajo `image` de la CI intenta descargar la
+imagen sin credenciales justo después de publicarla y, si es privada, deja un aviso con el
+enlace a sus ajustes (sin hacer fallar la CI).
 
 ### Estructura
 
@@ -63,7 +71,6 @@ templates/nextjs-web/
 | `org`, `gitopsRepo` | no | `unir-idp-tfm`, `idp-gitops` | Valores de plataforma |
 | `baseDomain`, `ingressClass` | no | `idp-tfm.duckdns.org`, `traefik` | Host `<name>.<baseDomain>` del Ingress |
 | `tlsIssuer` | no | `letsencrypt-staging` | ClusterIssuer de cert-manager; `letsencrypt` para certificados de confianza |
-| `imagePullSecret` | no | `ghcr-pull` | Secreto para descargar imágenes privadas de GHCR |
 
 El namespace no es un parámetro: se calcula como `svc-<name>`, uno por servicio,
 siguiendo la convención de `idp-infra`.
@@ -84,12 +91,11 @@ Para que el alta funcione de principio a fin:
    `idp-portal` (variables de entorno `GITOPS_APP_ID` y `GITOPS_APP_PRIVATE_KEY`). Sin ellos,
    la CI publica la imagen y avisa de que no ha actualizado `idp-gitops`.
 3. **Argo CD** aplica todo lo que haya en `idp-gitops/argocd/applications/`
-   (patrón *app of apps*). La *Application* crea el namespace `svc-<name>`
-   (`CreateNamespace=true`).
-4. **Secreto `ghcr-pull`** (tipo `kubernetes.io/dockerconfigjson`) en cada namespace
-   `svc-*`, para descargar las imágenes privadas de GHCR. Como el namespace nace con el
-   servicio, el secreto lo tiene que replicar el mecanismo que aporte `idp-infra`
-   (por ejemplo, External Secrets desde AWS Secrets Manager).
+   (patrón *app of apps*). La *Application* va en el proyecto `services` (ADR-14), que
+   solo permite desplegar en `svc-*` los tipos de recurso del contrato, y crea el namespace
+   `svc-<name>` (`CreateNamespace=true`).
+4. **Imagen pública en GHCR** (ADR-13): los manifiestos no llevan `imagePullSecrets`. Ver
+   el paso manual tras la primera CI, más arriba.
 5. **Ingress** de Traefik en `https://<name>.idp-tfm.duckdns.org`, como fija `idp-infra`
    (ADR-09): DuckDNS resuelve cualquier subnombre hacia el balanceador de Traefik y
    cert-manager emite el certificado por HTTP-01 con el emisor `tlsIssuer`.
@@ -120,8 +126,9 @@ Para que el alta funcione de principio a fin:
      con el trabajo `docs` que publica la documentación (entidad `default/Component/<nombre>`);
    - un endpoint de salud para las sondas de Kubernetes.
 5. **No cambies la estructura de `gitops/` por tu cuenta.** Los manifiestos van en
-   `apps/<nombre>/` y la *Application* en `argocd/applications/<nombre>.yaml`. Esa
-   estructura es un contrato con `idp-gitops` (Moisés): cualquier cambio se acuerda antes.
+   `apps/<nombre>/` y la *Application* en `argocd/applications/<nombre>.yaml`, en el
+   proyecto `services` y sin `imagePullSecrets`. Esa estructura es un contrato con
+   `idp-gitops` (Moisés): cualquier cambio se acuerda antes.
 6. **Registra la plantilla** añadiendo su ruta a `spec.targets` en
    [`catalog-info.yaml`](catalog-info.yaml). Las ubicaciones de tipo `url` no admiten
    comodines, así que si no la añades, el portal no la ve.

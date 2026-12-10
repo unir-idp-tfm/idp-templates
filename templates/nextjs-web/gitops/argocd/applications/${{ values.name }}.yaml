@@ -11,7 +11,9 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  # Proyecto de los servicios del portal (ADR-14): solo su namespace svc-<nombre> y los
+  # tipos de recurso del contrato de plataforma.
+  project: services
   source:
     repoURL: https://github.com/${{ values.org }}/${{ values.gitopsRepo }}.git
     targetRevision: main
