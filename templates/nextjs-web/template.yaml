@@ -174,6 +174,10 @@ spec:
           name: ${{ parameters.name }}
           description: ${{ parameters.description }}
           owner: ${{ parameters.owner }}
+          # Pod label `team` of the observability contract. The owner is an entity reference
+          # (group:default/guests) and a label value cannot hold ':' or '/': keep the name,
+          # which always fits a label value (alphanumerics and -_., at most 63 characters).
+          team: "${{ parameters.owner | parseEntityRef({ defaultKind: 'group', defaultNamespace: 'default' }) | pick('name') }}"
           lifecycle: ${{ parameters.lifecycle }}
           replicas: ${{ parameters.replicas }}
           org: ${{ parameters.org }}
