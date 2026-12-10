@@ -36,6 +36,8 @@ no ha actualizado `${{ values.gitopsRepo }}`.
 ## Documentación
 
 Esta documentación se genera en el trabajo `docs` del flujo de CI con `techdocs-cli` y se
-publica en el *bucket* de TechDocs, desde donde la muestra el portal. Necesita la variable de
-organización `TECHDOCS_S3_BUCKET` y credenciales de AWS (variable `TECHDOCS_AWS_ROLE_ARN` o
-secretos `AWS_*`). Si falla, el despliegue no se ve afectado: es un trabajo independiente.
+publica en el *bucket* de TechDocs, desde donde la muestra el portal. Usa la variable
+`TECHDOCS_S3_BUCKET` y los secretos `AWS_*` de la organización, que llegan a este repositorio
+porque es público. Las credenciales caducan con cada sesión del laboratorio: si la CI avisa de
+que faltan, hay que ejecutar `scripts/techdocs-credentials.sh` de `idp-portal` y repetir el
+trabajo. Si falla, el despliegue no se ve afectado: es un trabajo independiente.
