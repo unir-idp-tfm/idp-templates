@@ -20,6 +20,7 @@ npm run dev        # http://localhost:3000
 docker build -t ${{ values.name }}:local .
 docker run --rm -p 3000:3000 ${{ values.name }}:local
 curl http://localhost:3000/api/health
+curl http://localhost:3000/metrics
 ```
 
 ## Documentación

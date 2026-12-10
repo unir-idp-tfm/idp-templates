@@ -22,9 +22,10 @@ formulario no pide ni lenguaje ni puerto. La decisión está en el
 ```text
 Formulario del portal
   │
-  ├─ 1. fetch:template            skeleton/ → código, Dockerfile, CI, catalog-info, docs
+  ├─ 1. fetch:template            skeleton/ → código (con /metrics), Dockerfile, CI, catalog-info, docs
   ├─ 2. publish:github            crea unir-idp-tfm/svc-<nombre> (su CI construye sha-<commit inicial>)
-  ├─ 3. fetch:template            gitops/   → manifiestos y Application de Argo CD, con newTag: sha-<commit inicial>
+  ├─ 3. fetch:template            gitops/   → manifiestos, ServiceMonitor, panel de Grafana y Application
+  │                                           de Argo CD, con newTag: sha-<commit inicial>
   ├─ 4. publish:github:pull-request  PR a idp-gitops con apps/<nombre>/ y argocd/applications/<nombre>.yaml
   └─ 5. catalog:register          registra el componente (TechDocs incluida)
 
@@ -54,7 +55,8 @@ templates/nextjs-web/
 ├── template.yaml        # parámetros y pasos
 ├── skeleton/            # contenido del repositorio svc-<nombre>
 └── gitops/              # contenido de la PR a idp-gitops
-    ├── apps/${{ values.name }}/              # Kustomize: Deployment, Service, Ingress
+    ├── apps/${{ values.name }}/              # Kustomize: Deployment, Service, Ingress,
+    │                                         # ServiceMonitor y panel de Grafana (dashboard.json)
     └── argocd/applications/${{ values.name }}.yaml
 ```
 
@@ -64,7 +66,7 @@ templates/nextjs-web/
 |---|---|---|---|
 | `name` | sí | — | Nombre del componente, del Deployment y del repositorio `svc-<name>` |
 | `description` | sí | — | Catálogo, `package.json`, página inicial |
-| `owner` | sí | — | Propietario en el catálogo |
+| `owner` | sí | — | Propietario en el catálogo; su nombre (`group:default/guests` → `guests`) es la etiqueta `team` del pod |
 | `lifecycle` | sí | `experimental` | Ciclo de vida en el catálogo |
 | `replicas` | sí | `1` | Réplicas iniciales |
 | `taskCode` | sí | `B5` | Tarjeta de Trello en la rama y el commit de la PR a `idp-gitops` |
@@ -111,6 +113,21 @@ Para que el alta funcione de principio a fin:
    Un servicio creado durante la sesión los recibe sin ningún paso. Si faltan, la
    documentación se genera pero no se publica: la CI deja un aviso y no bloquea el
    despliegue.
+7. **Observabilidad** (contrato de plataforma de `idp-gitops`, apartado 4): el servicio
+   expone en `/metrics` las cuatro señales doradas con `prom-client`, con las etiquetas
+   `service` y `version` en cada serie. La PR de alta añade a `apps/<name>/`:
+   - un `ServiceMonitor` (puerto `http`, cada 30 s, `podTargetLabels: [app, team]`), que
+     Prometheus recoge de cualquier namespace;
+   - las etiquetas `app: <name>` y `team: <nombre del owner>` en todos los recursos y en el pod;
+   - el panel `<name> · señales doradas` (copia del de `tasks-api`) como ConfigMap
+     `dashboard-golden-signals-<name>` con la etiqueta `grafana_dashboard: "1"`, que el
+     *sidecar* de Grafana carga de cualquier namespace. Su `uid` es
+     `golden-signals-<name>`, recortado a 40 caracteres, el máximo de Grafana.
+
+   El `catalog-info.yaml` lleva `grafana/dashboard-selector: "tags @> 'service:<name>'"`,
+   así que la ficha del componente muestra la tarjeta del panel. El proyecto `services` de
+   Argo CD ya admite `ServiceMonitor` y `ConfigMap`. El detalle para quien desarrolla el
+   servicio está en el `docs/observabilidad.md` que se genera con él.
 
 ## Cómo añadir una plantilla nueva
 
@@ -127,7 +144,10 @@ Para que el alta funcione de principio a fin:
    `gitopsRepo`, `baseDomain`, etc.) van ocultos con `ui:widget: hidden`.
 4. **El esqueleto debe incluir siempre:**
    - `catalog-info.yaml` con las anotaciones acordadas: `backstage.io/kubernetes-id`,
-     `backstage.io/kubernetes-namespace`, `argocd/app-name` y `backstage.io/techdocs-ref`;
+     `backstage.io/kubernetes-namespace`, `argocd/app-name`, `backstage.io/techdocs-ref` y
+     `grafana/dashboard-selector`;
+   - `GET /metrics` con las métricas del contrato de observabilidad, y en `gitops/` su
+     `ServiceMonitor` y su panel (ver `nextjs-web`);
    - `mkdocs.yml` y `docs/index.md`, para que la documentación aparezca en TechDocs;
    - `Dockerfile` y el workflow de CI que publica la imagen en GHCR y actualiza `idp-gitops`,
      con el trabajo `docs` que publica la documentación (entidad `default/Component/<nombre>`);
@@ -157,6 +177,12 @@ https://github.com/unir-idp-tfm/idp-templates/blob/<rama>/catalog-info.yaml
 
 Para comprobar el código generado sin crear repositorios, usa el **Template Editor**
 del portal (`/create/edit`) con la opción de *dry run*.
+
+Todos los ficheros de `skeleton/` y `gitops/` pasan por el motor de plantillas de
+`fetch:template`, que solo interpreta `${{ ... }}`, `{% ... %}` y `{# ... #}`, y falla si
+encuentra un `#}` suelto. Por eso `${datasource}` o `{{route}}` del panel de Grafana se copian
+tal cual, y el workflow de GitHub Actions, que usa `${{ ... }}`, va dentro de
+`{% raw %}`/`{% endraw %}`.
 
 ## Convenciones
 
