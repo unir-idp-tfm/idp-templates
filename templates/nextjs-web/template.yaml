@@ -137,9 +137,12 @@ spec:
         repoUrl: github.com?owner=${{ parameters.org }}&repo=svc-${{ parameters.name }}
         description: ${{ parameters.description }}
         defaultBranch: main
-        repoVisibility: private
-        # La organización está en el plan Free: la protección de ramas en
-        # repositorios privados devuelve 403 y haría fallar el alta.
+        # Público: en el plan Free, las variables y los secretos de organización
+        # (TECHDOCS_S3_BUCKET y AWS_* para publicar TechDocs) solo llegan a los
+        # repositorios públicos.
+        repoVisibility: public
+        # Sin protección de rama: con los repositorios privados del plan Free devolvía
+        # 403; activarla ahora cambiaría el flujo de trabajo del servicio.
         protectDefaultBranch: false
         deleteBranchOnMerge: true
         allowMergeCommit: false
@@ -150,12 +153,10 @@ spec:
         # (GitHub App unir-idp-tfm-gitops). En el plan Free los secretos de organización
         # no llegan a los repositorios privados, así que se escriben en cada repositorio
         # al crearlo, antes del primer push. Los valores vienen de
-        # scaffolder.defaultEnvironment en idp-portal. TECHDOCS_S3_BUCKET es el bucket
-        # que lee el portal; los secretos AWS_* caducan con cada sesión del laboratorio y
-        # los carga idp-portal/scripts/techdocs-credentials.sh.
+        # scaffolder.defaultEnvironment en idp-portal. Lo de TechDocs no se escribe aquí:
+        # llega de la organización (idp-portal/docs/techdocs.md).
         repoVariables:
           GITOPS_APP_ID: ${{ environment.parameters.gitopsAppId }}
-          TECHDOCS_S3_BUCKET: ${{ environment.parameters.techdocsBucket }}
         secrets:
           GITOPS_APP_PRIVATE_KEY: ${{ environment.secrets.gitopsAppPrivateKey }}
         gitCommitMessage: 'chore(repo): scaffold ${{ parameters.name }} from nextjs-web'

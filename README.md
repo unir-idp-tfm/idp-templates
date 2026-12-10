@@ -100,18 +100,17 @@ Para que el alta funcione de principio a fin:
    (ADR-09): DuckDNS resuelve cualquier subnombre hacia el balanceador de Traefik y
    cert-manager emite el certificado por HTTP-01 con el emisor `tlsIssuer`.
 6. **TechDocs:** el trabajo `docs` de la CI genera la documentación con `techdocs-cli` y la
-   publica en S3. Necesita en el propio repositorio (las de organización no llegan a los
-   privados en el plan Free):
-   - la variable `TECHDOCS_S3_BUCKET`, que `publish:github` escribe al crear el repositorio
-     con el valor de `scaffolder.defaultEnvironment.parameters.techdocsBucket` de
-     `idp-portal`;
+   publica en S3. Usa valores **de organización**, que en el plan Free solo llegan a los
+   repositorios públicos; por eso `publish:github` crea el repositorio con
+   `repoVisibility: public`:
+   - la variable `TECHDOCS_S3_BUCKET`, con el *bucket* que lee el portal;
    - los secretos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN` de la
-     sesión del laboratorio, que caducan con ella. Los carga
-     `idp-portal/scripts/techdocs-credentials.sh` al empezar cada sesión; para un servicio
-     creado después, se ejecuta con su nombre (`scripts/techdocs-credentials.sh svc-<nombre>`).
+     sesión del laboratorio, que caducan con ella. Los actualiza
+     `idp-portal/scripts/techdocs-credentials.sh` al empezar cada sesión.
 
-   Si falta cualquiera de los dos, la documentación se genera pero no se publica: la CI
-   deja un aviso y no bloquea el despliegue.
+   Un servicio creado durante la sesión los recibe sin ningún paso. Si faltan, la
+   documentación se genera pero no se publica: la CI deja un aviso y no bloquea el
+   despliegue.
 
 ## Cómo añadir una plantilla nueva
 
