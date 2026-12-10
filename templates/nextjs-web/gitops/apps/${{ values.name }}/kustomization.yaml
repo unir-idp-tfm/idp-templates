@@ -18,6 +18,18 @@ resources:
   - service.yaml
   - ingress.yaml
   - servicemonitor.yaml
+# Golden signals dashboard, as code. The Grafana sidecar loads every ConfigMap
+# labelled grafana_dashboard: "1" from any namespace and writes each key as a
+# file in one shared folder, so the key carries the service name to stay unique.
+# Backstage finds the dashboard by its tag service:<name> (catalog-info.yaml).
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+configMapGenerator:
+  - name: dashboard-golden-signals-${{ values.name }}
+    files:
+      - ${{ values.name }}.json=dashboard.json
 # Starts at the image of the initial commit; the service CI updates newTag on
 # every push to main (sha-<commit>). Never `latest`.
 images:
