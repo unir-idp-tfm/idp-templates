@@ -1,0 +1,21 @@
+# Tells Prometheus (kube-prometheus-stack) to scrape the service with no extra
+# configuration. Contract: port named `http`, path /metrics.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app.kubernetes.io/name: ${{ values.name }}
+    # Matches the default serviceMonitorSelector of the kube-prometheus-stack release.
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ${{ values.name }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+  podTargetLabels:
+    - app
+    - team

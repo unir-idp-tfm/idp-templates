@@ -6,8 +6,9 @@ metadata:
   description: >-
     Golden path para una aplicación web en Next.js con TypeScript. Crea el
     repositorio svc-<nombre> con código, Dockerfile y CI en GitHub Actions,
-    abre la PR de alta en idp-gitops (manifiestos y Application de Argo CD),
-    registra el componente en el catálogo y publica su documentación.
+    abre la PR de alta en idp-gitops (manifiestos, ServiceMonitor, panel de
+    Grafana y Application de Argo CD), registra el componente en el catálogo y
+    publica su documentación. Expone las señales doradas en /metrics.
   tags:
     - nextjs
     - typescript
@@ -174,6 +175,10 @@ spec:
           name: ${{ parameters.name }}
           description: ${{ parameters.description }}
           owner: ${{ parameters.owner }}
+          # Pod label `team` of the observability contract. The owner is an entity reference
+          # (group:default/guests) and a label value cannot hold ':' or '/': keep the name,
+          # which always fits a label value (alphanumerics and -_., at most 63 characters).
+          team: "${{ parameters.owner | parseEntityRef({ defaultKind: 'group', defaultNamespace: 'default' }) | pick('name') }}"
           lifecycle: ${{ parameters.lifecycle }}
           replicas: ${{ parameters.replicas }}
           org: ${{ parameters.org }}
@@ -204,7 +209,8 @@ spec:
         description: |
           Alta del servicio **${{ parameters.name }}** generada por el portal (plantilla `nextjs-web`).
 
-          - Manifiestos: `apps/${{ parameters.name }}/`
+          - Manifiestos: `apps/${{ parameters.name }}/` (incluye el ServiceMonitor y el panel
+            de Grafana «${{ parameters.name }} · señales doradas»)
           - Application de Argo CD: `argocd/applications/${{ parameters.name }}.yaml`
           - Código: https://github.com/${{ parameters.org }}/svc-${{ parameters.name }}
           - Propietario: `${{ parameters.owner }}`
@@ -242,4 +248,5 @@ spec:
           2. Haz **pública** la imagen `svc-${{ parameters.name }}` en GHCR (*Package settings →
              Change visibility → Public*). El clúster no tiene credenciales para imágenes privadas.
           3. Fusiona la **PR de alta en idp-gitops** para que Argo CD despliegue el servicio.
-          4. La documentación aparece en la pestaña **Docs** de la ficha del componente.
+          4. La documentación aparece en la pestaña **Docs** de la ficha del componente, y el
+             panel de Grafana con sus señales doradas en la tarjeta de Grafana de la ficha.

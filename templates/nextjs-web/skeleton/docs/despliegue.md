@@ -17,6 +17,7 @@ push a main ──► CI: lint, tipos, build
 |---|---|
 | Manifiestos | `apps/${{ values.name }}/` en `${{ values.gitopsRepo }}` |
 | Application de Argo CD | `argocd/applications/${{ values.name }}.yaml` en `${{ values.gitopsRepo }}` |
+| ServiceMonitor y panel de Grafana | `servicemonitor.yaml` y `dashboard.json` en `apps/${{ values.name }}/` ([Observabilidad](observabilidad.md)) |
 | Namespace | `${{ values.namespace }}` |
 | Réplicas iniciales | ${{ values.replicas }} |
 

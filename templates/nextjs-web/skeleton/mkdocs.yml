@@ -7,6 +7,7 @@ nav:
   - Inicio: index.md
   - Desarrollo: desarrollo.md
   - Despliegue: despliegue.md
+  - Observabilidad: observabilidad.md
 
 plugins:
   - techdocs-core
